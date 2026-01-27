@@ -1,4 +1,4 @@
-import type { SelectionReason } from '@packages/shared';
+import type { SelectionReason, ErrorCode } from '@packages/shared';
 
 /**
  * UI State for the main application flow
@@ -70,3 +70,16 @@ export const REASON_LABELS: Record<SelectionReason, string> = {
     magic_has_trades: 'Magic proxy selected (activity found)',
     none: 'No activity found on both proxies',
 };
+
+/**
+ * Error Code to Human-Readable Message Mapping
+ * Maps API error codes to user-friendly messages
+ * Source: [architecture.md#Error-Handling-Strategy]
+ */
+export const ERROR_MESSAGES: Record<ErrorCode, string> = {
+    INVALID_EOA: 'Invalid Ethereum address format',
+    API_UNAVAILABLE: 'Polymarket API unavailable',
+    RATE_LIMITED: 'Rate limit exceeded. Please try again later',
+    UPSTREAM_TIMEOUT: 'Request timed out. Please retry',
+};
+

@@ -1,35 +1,140 @@
 import { useState } from 'react';
 import { AddressInput } from '@/components/AddressInput';
 import { useAddressValidation } from '@/hooks/useAddressValidation';
+import { useTrades } from '@/hooks/useTrades';
+import { LoadingState } from '@/components/LoadingState';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
+import { TradeList } from '@/components/TradeList';
+import { MetadataHeader } from '@/components/MetadataHeader';
+import { AddressBadge } from '@/components/AddressBadge';
+import { Separator } from '@/components/ui/separator';
 
 function App() {
     const [inputValue, setInputValue] = useState('');
-    const { state, normalized, error } = useAddressValidation(inputValue);
+    const { state, normalized, error: validationError } = useAddressValidation(inputValue);
+
+    // Mutation hook for fetching trades
+    const {
+        mutate: searchTrades,
+        data,
+        isPending,
+        isError,
+        error: apiError,
+        reset
+    } = useTrades();
 
     const handleSubmit = (normalizedAddress: string) => {
-        // TODO: Navigate to trades view or trigger API call
-        console.log('Submitting address:', normalizedAddress);
+        searchTrades(normalizedAddress);
+    };
+
+    const handleRetry = () => {
+        if (normalized) {
+            searchTrades(normalized);
+        }
+    };
+
+    // Render Content Logic based on AC5 mapping
+    const renderContent = () => {
+        // 1. Loading State
+        if (isPending) {
+            return <LoadingState />;
+        }
+
+        // 2. Error State
+        if (isError && apiError) {
+            return (
+                <ErrorState
+                    errorCode={apiError.code}
+                    onRetry={handleRetry}
+                />
+            );
+        }
+
+        // 3. Success State (Data received)
+        if (data) {
+            // 3a. Empty State
+            if (data.trades.length === 0) {
+                return (
+                    <EmptyState
+                        safeProxy={data.derived.safe}
+                        magicProxy={data.derived.magic}
+                    />
+                );
+            }
+
+            // 3b. Data Display State
+            if (data.trades.length > 0) {
+                // Ensure we have a valid proxy type and address for the header
+                const proxyType = data.selectedProxyType || 'safe';
+                const proxyAddress = data.selectedProxyAddress || data.derived.safe;
+
+                return (
+                    <div className="space-y-6">
+                        {/* Summary Header */}
+                        <div className="bg-zinc-900/50 rounded-xl p-6 border border-zinc-800">
+                            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                                <MetadataHeader
+                                    tradeCount={data.trades.length}
+                                    proxyType={proxyType}
+                                    selectionReason={data.selectedReason}
+                                />
+                                <AddressBadge
+                                    address={proxyAddress}
+                                    label={`${proxyType === 'safe' ? 'Safe' : 'Magic'} Proxy`}
+                                />
+                            </div>
+                            <Separator className="bg-zinc-800 my-4" />
+
+                            {/* Scrollable Trade List */}
+                            <div className="max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
+                                <TradeList trades={data.trades} />
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+        }
+
+        // 4. Idle State - nothing to show below input
+        return null;
     };
 
     return (
-        <main className="dark min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4">
-            <div className="w-full max-w-xl text-center">
-                <h1 className="text-2xl font-semibold mb-8">
-                    Polymarket Trade Viewer
-                </h1>
-                <AddressInput
-                    value={inputValue}
-                    onChange={setInputValue}
-                    onSubmit={handleSubmit}
-                    state={state}
-                    error={error}
-                    normalizedAddress={normalized}
-                />
-                {state === 'valid' && normalized && (
-                    <p className="mt-4 text-sm text-zinc-400 font-mono">
-                        ✓ {normalized}
-                    </p>
-                )}
+        <main className="dark min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center py-12 px-4 selection:bg-blue-500/30">
+            <div className="w-full max-w-3xl space-y-8">
+                {/* Header & Input Section */}
+                <div className="text-center space-y-6 mb-12">
+                    <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-blue-400 to-indigo-500 bg-clip-text text-transparent">
+                        Polymarket Trade Viewer
+                    </h1>
+
+                    <div className="max-w-xl mx-auto">
+                        <AddressInput
+                            value={inputValue}
+                            onChange={(val) => {
+                                setInputValue(val);
+                                if (isError || data) reset(); // Reset view on new input
+                            }}
+                            onSubmit={handleSubmit}
+                            state={state}
+                            error={validationError}
+                            normalizedAddress={normalized}
+                            disabled={isPending}
+                        />
+                        {/* Helper text only in idle/valid state */}
+                        {!isPending && !data && !isError && state === 'valid' && normalized && (
+                            <p className="mt-3 text-sm text-zinc-500 font-mono animate-in fade-in slide-in-from-top-1">
+                                Ready to search: {normalized.slice(0, 6)}...{normalized.slice(-4)}
+                            </p>
+                        )}
+                    </div>
+                </div>
+
+                {/* Main Content Area (Loading, Error, Empty, or Results) */}
+                <div className="animate-in fade-in zoom-in-95 duration-300">
+                    {renderContent()}
+                </div>
             </div>
         </main>
     );
