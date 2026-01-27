@@ -10,6 +10,7 @@ interface AddressInputProps {
     state: ValidationState;
     error: string | null;
     normalizedAddress?: string | null;
+    disabled?: boolean;
 }
 
 export function AddressInput({
@@ -18,7 +19,8 @@ export function AddressInput({
     onSubmit,
     state,
     error,
-    normalizedAddress
+    normalizedAddress,
+    disabled
 }: AddressInputProps) {
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -56,6 +58,7 @@ export function AddressInput({
                 style={{ fontFamily: 'JetBrains Mono, monospace' }}
                 aria-invalid={state === 'invalid'}
                 aria-describedby={state === 'invalid' ? 'address-error' : undefined}
+                disabled={disabled}
             />
             {state === 'invalid' && error && (
                 <p

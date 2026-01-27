@@ -3,6 +3,7 @@ import {
     UI_STATES,
     TOAST_MESSAGES,
     REASON_LABELS,
+    ERROR_MESSAGES,
     type UiState,
 } from '../messages';
 
@@ -118,3 +119,51 @@ describe('Selection Reason Labels', () => {
         });
     });
 });
+
+describe('Error Messages', () => {
+    it('should define message for INVALID_EOA', () => {
+        expect(ERROR_MESSAGES.INVALID_EOA).toBe('Invalid Ethereum address format');
+    });
+
+    it('should define message for API_UNAVAILABLE', () => {
+        expect(ERROR_MESSAGES.API_UNAVAILABLE).toBe('Polymarket API unavailable');
+    });
+
+    it('should define message for RATE_LIMITED', () => {
+        expect(ERROR_MESSAGES.RATE_LIMITED).toBe('Rate limit exceeded. Please try again later');
+    });
+
+    it('should define message for UPSTREAM_TIMEOUT', () => {
+        expect(ERROR_MESSAGES.UPSTREAM_TIMEOUT).toBe('Request timed out. Please retry');
+    });
+
+    it('should cover all ErrorCode values', () => {
+        const errorCodes = [
+            'INVALID_EOA',
+            'API_UNAVAILABLE',
+            'RATE_LIMITED',
+            'UPSTREAM_TIMEOUT',
+        ] as const;
+        errorCodes.forEach((code) => {
+            expect(ERROR_MESSAGES[code]).toBeDefined();
+            expect(typeof ERROR_MESSAGES[code]).toBe('string');
+            expect(ERROR_MESSAGES[code].length).toBeGreaterThan(0);
+        });
+    });
+
+    it('should have human-readable messages (no codes in text)', () => {
+        Object.entries(ERROR_MESSAGES).forEach(([code, message]) => {
+            // Messages should not contain the raw error code
+            expect(message).not.toContain(code);
+            // Messages should contain readable words
+            expect(message).toMatch(/\w+\s+\w+/);
+        });
+    });
+
+    it('should have actionable messages for retriable errors', () => {
+        // RATE_LIMITED and UPSTREAM_TIMEOUT should suggest retry
+        expect(ERROR_MESSAGES.RATE_LIMITED).toMatch(/try again|retry/i);
+        expect(ERROR_MESSAGES.UPSTREAM_TIMEOUT).toMatch(/retry/i);
+    });
+});
+
