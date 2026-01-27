@@ -15,8 +15,8 @@ export function TradeList({ trades }: TradeListProps) {
 
     return (
         <ul className="space-y-2">
-            {sortedTrades.map((trade) => (
-                <TradeRow key={trade.transactionHash} trade={trade} />
+            {sortedTrades.map((trade, index) => (
+                <TradeRow key={`${trade.transactionHash}-${index}`} trade={trade} />
             ))}
         </ul>
     );
