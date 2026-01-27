@@ -7,11 +7,17 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors({
-    origin: [
-        config.FRONTEND_URL,
-        'http://127.0.0.1:5173',  // Vite sometimes uses 127.0.0.1 instead of localhost
-        'http://localhost:5173'
-    ]
+    origin: (origin, callback) => {
+        // Allow requests with no origin (like mobile apps or curl)
+        if (!origin) return callback(null, true);
+
+        // Allow any localhost or 127.0.0.1 origin (any port)
+        if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
+            return callback(null, true);
+        }
+
+        callback(new Error('Not allowed by CORS'));
+    }
 }));
 app.use(express.json());
 
