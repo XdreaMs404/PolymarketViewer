@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { TradesResponse, ErrorResponse } from '@packages/shared';
 
-const API_BASE_URL = 'http://localhost:3000'; // In a real app this would be an env var
+const API_BASE_URL = 'http://localhost:3001'; // Must match backend port in config.ts
 
 async function fetchTrades(eoa: string): Promise<TradesResponse> {
     const response = await fetch(`${API_BASE_URL}/api/trades?eoa=${eoa}`);

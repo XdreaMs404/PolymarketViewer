@@ -3,7 +3,7 @@ import { REASON_LABELS } from '@/lib/messages';
 
 interface MetadataHeaderProps {
     tradeCount: number;
-    proxyType: 'safe' | 'magic';
+    proxyType: 'safe' | 'magic' | 'direct';
     selectionReason: string;
 }
 

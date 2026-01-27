@@ -1,5 +1,5 @@
 // apps/backend/src/routes/trades.routes.ts
-// GET /api/trades - Fetches trades for given EOA with parallel proxy fetching
+// GET /api/trades - Fetches trades for given address (EOA or proxy) with parallel fetching
 
 import { Router, Request, Response } from "express";
 import { randomUUID } from "crypto";
@@ -21,16 +21,17 @@ const router: Router = Router();
 /**
  * GET /trades?eoa=0x...
  * 
- * Fetches trades for the given EOA by:
- * 1. Validating and normalizing the EOA address
- * 2. Deriving Safe and Magic proxy addresses
- * 3. Fetching trades from both in parallel (CRITICAL: Promise.all)
- * 4. Selecting the proxy with trades (Safe priority per FR11)
+ * Fetches trades for the given address by:
+ * 1. Validating and normalizing the address
+ * 2. Deriving Safe and Magic proxy addresses (treating input as EOA)
+ * 3. ALSO checking if the input address itself is a proxy with trades
+ * 4. Fetching trades from all three in parallel (CRITICAL: Promise.all)
+ * 5. Priority: Direct > Safe > Magic (Direct means user entered a proxy address directly)
  */
 router.get("/", async (req: Request, res: Response) => {
     const requestId = randomUUID();
 
-    // 1. Validate EOA input
+    // 1. Validate EOA/address input
     const eoaParam = req.query.eoa;
     const validationResult = EoaSchema.safeParse(eoaParam);
 
@@ -44,26 +45,44 @@ router.get("/", async (req: Request, res: Response) => {
     }
 
     try {
-        // 2. Normalize EOA with viem.getAddress() (EIP-55 checksum)
-        const normalizedEoa = getAddress(validationResult.data);
+        // 2. Normalize address with viem.getAddress() (EIP-55 checksum)
+        const normalizedAddress = getAddress(validationResult.data);
 
-        // 3. Derive proxy addresses
-        const safeProxy = derivePolymarketSafe(normalizedEoa);
-        const magicProxy = derivePolymarketMagic(normalizedEoa);
+        // 3. Derive proxy addresses (treating input as EOA)
+        const safeProxy = derivePolymarketSafe(normalizedAddress);
+        const magicProxy = derivePolymarketMagic(normalizedAddress);
 
-        // 4. Fetch trades in parallel (CRITICAL: must use Promise.all for performance)
-        const [safeTrades, magicTrades] = await Promise.all([
-            fetchActivity(safeProxy),
-            fetchActivity(magicProxy),
+        // 4. Fetch trades in parallel from THREE sources:
+        // - Direct: The input address itself (in case user entered a proxy address)
+        // - Safe: Derived Safe proxy
+        // - Magic: Derived Magic proxy
+        // Note: If input IS an EOA, directTrades will be empty (EOAs don't have trades)
+        // Note: If input IS a proxy, one of safeProxy/magicProxy might equal input
+        const [directTrades, safeTrades, magicTrades] = await Promise.all([
+            fetchActivity(normalizedAddress),
+            // Only fetch from derived proxies if they differ from input
+            normalizedAddress.toLowerCase() === safeProxy.toLowerCase()
+                ? Promise.resolve([])
+                : fetchActivity(safeProxy),
+            normalizedAddress.toLowerCase() === magicProxy.toLowerCase()
+                ? Promise.resolve([])
+                : fetchActivity(magicProxy),
         ]);
 
-        // 5. Apply selection logic (Safe priority per FR11)
-        let selectedProxyType: "safe" | "magic" | null = null;
+        // 5. Apply selection logic
+        // Priority: Direct (input = proxy) > Safe > Magic
+        let selectedProxyType: "safe" | "magic" | "direct" | null = null;
         let selectedProxyAddress: string | null = null;
         let selectedReason: SelectionReason = "none";
         let trades: Trade[] = [];
 
-        if (safeTrades.length > 0) {
+        if (directTrades.length > 0) {
+            // User entered a proxy address directly (e.g., from leaderboard)
+            selectedProxyType = "direct";
+            selectedProxyAddress = normalizedAddress;
+            selectedReason = "direct_has_trades";
+            trades = directTrades;
+        } else if (safeTrades.length > 0) {
             selectedProxyType = "safe";
             selectedProxyAddress = safeProxy;
             selectedReason = "safe_has_trades";
@@ -77,7 +96,7 @@ router.get("/", async (req: Request, res: Response) => {
 
         // 6. Build success response
         const response: TradesResponse = {
-            eoa: normalizedEoa,
+            eoa: normalizedAddress,
             derived: {
                 safe: safeProxy,
                 magic: magicProxy,
@@ -127,3 +146,4 @@ router.get("/", async (req: Request, res: Response) => {
 });
 
 export default router;
+

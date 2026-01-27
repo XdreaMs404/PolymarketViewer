@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AddressInput } from '@/components/AddressInput';
 import { useAddressValidation } from '@/hooks/useAddressValidation';
 import { useTrades } from '@/hooks/useTrades';
+import { getEoaFromUrl, setEoaInUrl } from '@/hooks/useSearchParam';
 import { LoadingState } from '@/components/LoadingState';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -9,6 +10,7 @@ import { TradeList } from '@/components/TradeList';
 import { MetadataHeader } from '@/components/MetadataHeader';
 import { AddressBadge } from '@/components/AddressBadge';
 import { Separator } from '@/components/ui/separator';
+import { isAddress, getAddress } from 'viem';
 
 function App() {
     const [inputValue, setInputValue] = useState('');
@@ -24,13 +26,62 @@ function App() {
         reset
     } = useTrades();
 
+    // AC2: On mount, read EOA from URL and trigger search if valid
+    useEffect(() => {
+        const urlEoa = getEoaFromUrl();
+        if (urlEoa) {
+            setInputValue(urlEoa);
+
+            // Only auto-search if valid EOA format
+            if (isAddress(urlEoa, { strict: false })) {
+                const checksummed = getAddress(urlEoa);
+                searchTrades(checksummed);
+            }
+            // If invalid, the validation hook will show error automatically (AC6)
+        }
+    }, []); // Empty deps = run once on mount
+
+    // Handle browser back/forward navigation
+    useEffect(() => {
+        const handlePopState = () => {
+            const urlEoa = getEoaFromUrl();
+            // Reset current state first
+            reset();
+
+            if (urlEoa) {
+                setInputValue(urlEoa);
+                if (isAddress(urlEoa, { strict: false })) {
+                    const checksummed = getAddress(urlEoa);
+                    searchTrades(checksummed);
+                }
+            } else {
+                setInputValue('');
+            }
+        };
+
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, []); // Only register once
+
     const handleSubmit = (normalizedAddress: string) => {
         searchTrades(normalizedAddress);
+        // AC1: Update URL after successful search initiation
+        setEoaInUrl(normalizedAddress);
     };
 
     const handleRetry = () => {
         if (normalized) {
             searchTrades(normalized);
+        }
+    };
+
+    const handleInputChange = (val: string) => {
+        setInputValue(val);
+        if (isError || data) reset(); // Reset view on new input
+
+        // AC4: Clear URL when input is emptied
+        if (val === '') {
+            setEoaInUrl(null);
         }
     };
 
@@ -81,7 +132,7 @@ function App() {
                                 />
                                 <AddressBadge
                                     address={proxyAddress}
-                                    label={`${proxyType === 'safe' ? 'Safe' : 'Magic'} Proxy`}
+                                    label={proxyType === 'direct' ? 'Proxy Wallet' : proxyType === 'safe' ? 'Safe Proxy' : 'Magic Proxy'}
                                 />
                             </div>
                             <Separator className="bg-zinc-800 my-4" />
@@ -112,10 +163,7 @@ function App() {
                     <div className="max-w-xl mx-auto">
                         <AddressInput
                             value={inputValue}
-                            onChange={(val) => {
-                                setInputValue(val);
-                                if (isError || data) reset(); // Reset view on new input
-                            }}
+                            onChange={handleInputChange}
                             onSubmit={handleSubmit}
                             state={state}
                             error={validationError}
@@ -141,3 +189,4 @@ function App() {
 }
 
 export default App;
+

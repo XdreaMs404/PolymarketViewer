@@ -33,8 +33,10 @@ export function useAddressValidation(input: string): UseAddressValidationResult 
         }
 
         // Use viem for full validation and checksum normalization
+        // IMPORTANT: Use strict: false to accept addresses regardless of checksum case
+        // getAddress will then normalize to proper EIP-55 checksum
         try {
-            if (isAddress(input)) {
+            if (isAddress(input, { strict: false })) {
                 const checksummed = getAddress(input);
                 setState('valid');
                 setNormalized(checksummed);
@@ -53,3 +55,4 @@ export function useAddressValidation(input: string): UseAddressValidationResult 
 
     return { state, normalized, error };
 }
+

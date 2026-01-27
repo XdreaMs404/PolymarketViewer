@@ -66,6 +66,7 @@ export const TOAST_MESSAGES = {
  * Source: [architecture.md#selectedReason-UI-Mapping]
  */
 export const REASON_LABELS: Record<SelectionReason, string> = {
+    direct_has_trades: 'Direct proxy match (address has trades)',
     safe_has_trades: 'Safe proxy selected (activity found)',
     magic_has_trades: 'Magic proxy selected (activity found)',
     none: 'No activity found on both proxies',
