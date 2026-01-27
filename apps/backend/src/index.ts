@@ -7,7 +7,11 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors({
-    origin: config.FRONTEND_URL
+    origin: [
+        config.FRONTEND_URL,
+        'http://127.0.0.1:5173',  // Vite sometimes uses 127.0.0.1 instead of localhost
+        'http://localhost:5173'
+    ]
 }));
 app.use(express.json());
 
