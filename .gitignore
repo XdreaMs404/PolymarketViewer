@@ -31,3 +31,12 @@ pnpm-debug.log*
 # PolymarketViewer specific
 _bmad/
 _bmad-output/
+
+# pnpm only
+package-lock.json
+yarn.lock
+
+# Agent tooling installed locally
+.agent/
+.claude/
+.mcp.json
